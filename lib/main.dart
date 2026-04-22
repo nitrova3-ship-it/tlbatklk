@@ -1,8 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'app_theme.dart';
 import 'providers.dart';
@@ -20,38 +19,7 @@ Future<void> _initLocalNotifications() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
   await _initLocalNotifications();
-
-  FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-    final notif = message.notification;
-    if (notif == null) return;
-    const androidDetails = AndroidNotificationDetails(
-      'orders',
-      'Orders',
-      importance: Importance.max,
-      priority: Priority.high,
-    );
-    _localNotifications.show(
-      notif.hashCode,
-      notif.title,
-      notif.body,
-      const NotificationDetails(android: androidDetails),
-    );
-    final ctx = navKey.currentContext;
-    if (ctx != null) {
-      ctx.read<NotificationsProvider>().addLocal(
-            notif.body ?? 'لديك إشعار جديد',
-            title: notif.title ?? 'إشعار جديد',
-          );
-    }
-  });
-
-  FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageNavigation);
-  final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
-  if (initialMessage != null) {
-    _handleMessageNavigation(initialMessage);
-  }
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -68,7 +36,7 @@ void main() async {
   runApp(const QuickDeliverApp());
 }
 
-void _handleMessageNavigation(RemoteMessage message) {
+void _openNotifications() {
   navKey.currentState?.push(
     MaterialPageRoute(builder: (_) => const NotificationsScreen()),
   );
@@ -126,16 +94,11 @@ class _NotificationInitializerState extends State<_NotificationInitializer> {
   }
 
   Future<void> _setup() async {
-    await FirebaseMessaging.instance.requestPermission();
-    final token = await FirebaseMessaging.instance.getToken();
-    if (!mounted) return;
-    if (token != null) {
-      context.read<AuthProvider>().setFcmToken(token);
+    if (Platform.isIOS) {
+      return;
     }
-    FirebaseMessaging.instance.onTokenRefresh.listen((t) {
-      if (!mounted) return;
-      context.read<AuthProvider>().setFcmToken(t);
-    });
+
+    _openNotifications();
   }
 
   @override
